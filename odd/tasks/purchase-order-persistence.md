@@ -38,5 +38,5 @@ Keep purchase-order documents and authorization behavior consistent with the val
 
 - Current task: complete.
 - Running authored line count: approximately 80, including this tracker.
-- Next step: record the work-unit commit identity.
-
+- Work-unit commit: `60c399f` (`fix(purchase-orders): preserve registration date in pdf`).
+- Next step: none.
