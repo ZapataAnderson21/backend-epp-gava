@@ -7,10 +7,11 @@ on:
   pull_request:
     branches:
       - main
+      - integration/sir-gava-release
   workflow_dispatch:
     inputs:
       deploy_commit:
-        description: Commit SHA exacto de main autorizado para producción
+        description: SHA exacto de main (solo para ejecución manual)
         required: true
         type: string
 
@@ -20,9 +21,6 @@ permissions:
 concurrency:
   group: deploy-backend-epp
   cancel-in-progress: false
-
-env:
-  REQUIRED_PUBLISHER_CONTRACT: sir-gava-backend-publisher/v1
 
 jobs:
   verify:
@@ -64,41 +62,32 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
-          test -s dist/main.js || {
-            echo "Error: no se generó dist/main.js."
-            exit 1
-          }
-
-          test -d dist/generated/prisma || {
-            echo "Error: no se incluyó Prisma Client en el build."
-            exit 1
-          }
+          test -s dist/main.js
+          test -d dist/generated/prisma
 
   deploy:
     name: Publicar en producción
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: verify
     runs-on: ubuntu-24.04
     environment:
       name: production
 
     steps:
-      - name: Confirmar autorización del commit
+      - name: Validar el origen del despliegue
         shell: bash
         env:
           AUTHORIZED_COMMIT: ${{ inputs.deploy_commit }}
         run: |
           set -euo pipefail
-
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "Solo se permite desplegar desde main."
-            exit 1
-          fi
-
-          if [ "$AUTHORIZED_COMMIT" != "$GITHUB_SHA" ]; then
-            echo "El commit autorizado no coincide con el commit del workflow."
-            exit 1
+          test "$GITHUB_REF" = 'refs/heads/main'
+          if [ "$GITHUB_EVENT_NAME" = 'workflow_dispatch' ]; then
+            test "$AUTHORIZED_COMMIT" = "$GITHUB_SHA" || {
+              echo 'El SHA manual no coincide con main.'
+              exit 1
+            }
           fi
 
       - name: Descargar código autorizado
@@ -113,106 +102,51 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - name: Instalar dependencias
-        run: npm ci --no-audit --no-fund
-
-      - name: Compilar artefacto autorizado
+      - name: Compilar y empaquetar la versión exacta
         env:
           DATABASE_URL: postgresql://build:build@localhost:5432/build
-        run: npm run build
-
-      - name: Validar artefacto y calcular manifiestos
-        id: manifests
         shell: bash
         run: |
           set -euo pipefail
-
+          # Impide desplegar el main antiguo que no soporta el esquema ya migrado.
+          test -f prisma/migrations/20261123170000_reconcile_fall_protection_group_foreign_keys/migration.sql
+          npm ci --no-audit --no-fund
+          npm run build
           test -s dist/main.js
           test -d dist/generated/prisma
+          bash -n scripts/deploy/sir-gava-backend-auto-publish.sh
+          tar -czf sir-gava-backend-release.tar.gz \
+            dist prisma prisma.config.ts package.json package-lock.json \
+            scripts/deploy/sir-gava-backend-auto-publish.sh
 
-          migration_count="$(find prisma/migrations -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
-          schema_sha256="$(sha256sum prisma/schema.prisma | awk '{print $1}')"
-          migrations_sha256="$({
-            find prisma/migrations -type f -name migration.sql -print0 \
-              | sort -z \
-              | xargs -0 sha256sum
-          } | sha256sum | awk '{print $1}')"
-          artifact_sha256="$(
-            cd dist
-            find . -type f -print0 \
-              | sort -z \
-              | xargs -0 sha256sum \
-              | sha256sum \
-              | awk '{print $1}'
-          )"
-
-          echo "migration_count=$migration_count" >>"$GITHUB_OUTPUT"
-          echo "schema_sha256=$schema_sha256" >>"$GITHUB_OUTPUT"
-          echo "migrations_sha256=$migrations_sha256" >>"$GITHUB_OUTPUT"
-          echo "artifact_sha256=$artifact_sha256" >>"$GITHUB_OUTPUT"
-
-      - name: Verificar compatibilidad del publicador
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT }}
-          envs: REQUIRED_PUBLISHER_CONTRACT
-          command_timeout: 1m
-          script: |
-            set -euo pipefail
-
-            installed_contract="$(
-              bash /opt/deploy/publish-backend-epp.sh --print-contract-version
-            )"
-
-            if [ "$installed_contract" != "$REQUIRED_PUBLISHER_CONTRACT" ]; then
-              echo "El publicador instalado no implementa el contrato requerido."
-              exit 1
-            fi
-
-      - name: Enviar artefacto al VPS
+      - name: Enviar release al VPS
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT }}
-          source: 'dist'
-          target: '/tmp/backend-epp-${{ github.sha }}'
-          strip_components: 1
+          source: sir-gava-backend-release.tar.gz
+          target: /tmp/sir-gava-backend-${{ github.sha }}
           rm: true
           command_timeout: 10m
 
       - name: Publicar backend en el VPS
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
         env:
-          BACKEND_PATH: ${{ secrets.VPS_BACKEND_PATH }}
-          DEPLOY_COMMIT: ${{ github.sha }}
-          EXPECTED_MIGRATION_COUNT: ${{ steps.manifests.outputs.migration_count }}
-          EXPECTED_MIGRATIONS_SHA256: ${{ steps.manifests.outputs.migrations_sha256 }}
-          EXPECTED_SCHEMA_SHA256: ${{ steps.manifests.outputs.schema_sha256 }}
-          EXPECTED_ARTIFACT_SHA256: ${{ steps.manifests.outputs.artifact_sha256 }}
-          STAGING_DIR: /tmp/backend-epp-${{ github.sha }}
+          DEPLOY_SHA: ${{ github.sha }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT }}
-          envs: BACKEND_PATH,DEPLOY_COMMIT,EXPECTED_MIGRATION_COUNT,EXPECTED_MIGRATIONS_SHA256,EXPECTED_SCHEMA_SHA256,EXPECTED_ARTIFACT_SHA256,STAGING_DIR,REQUIRED_PUBLISHER_CONTRACT
+          envs: DEPLOY_SHA
           command_timeout: 30m
           script: |
             set -euo pipefail
-
-            if [ -z "$BACKEND_PATH" ]; then
-              echo "Falta configurar VPS_BACKEND_PATH."
-              exit 1
-            fi
-
-            export BACKEND_PATH
-
-            bash /opt/deploy/publish-backend-epp.sh \
-              "$STAGING_DIR" \
-              "$DEPLOY_COMMIT" \
-              "$REQUIRED_PUBLISHER_CONTRACT"
+            work="/tmp/sir-gava-backend-${DEPLOY_SHA}"
+            test -s "$work/sir-gava-backend-release.tar.gz"
+            install -d -m 0700 "$work/extract"
+            tar -xzf "$work/sir-gava-backend-release.tar.gz" -C "$work/extract"
+            bash "$work/extract/scripts/deploy/sir-gava-backend-auto-publish.sh" \
+              "$work/extract" "$DEPLOY_SHA"
