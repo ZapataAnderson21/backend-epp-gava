@@ -31,16 +31,24 @@ Provide only the missing server-side search or filter support required by the fr
   - Confirmed gap: the local project endpoint supports status/search/pagination but lacks the existing project-type schema/DTO/filter support already present on `origin/main`.
   - Evidence: CodeGraph mapping plus targeted source readback of each paginated service.
 
-- [ ] **ALT-BE-02 — Fill confirmed query gaps only**
+- [x] **ALT-BE-02 — Fill confirmed query gaps only**
   - Add focused DTO/service/controller support and tests for confirmed gaps.
   - Keep existing callers and response envelopes compatible.
+  - Implemented the existing `ProjectType` contract (`works`, `services`, `consulting`) in the local schema, create DTO, paginated query DTO, and project service.
+  - The paginated endpoint now combines `type`, `status`, case-insensitive `search`, ordering, and pagination without changing its response envelope.
+  - Added the focused historical-data-safe migration and the upstream project-type contract suite.
+  - Evidence: observed RED with the migration absent; GREEN with 13/13 focused tests passing.
+  - Commit: `5f04df2` (`feat(projects): support project type filtering`).
 
-- [ ] **ALT-BE-03 — Verify backend support**
+- [x] **ALT-BE-03 — Verify backend support**
   - Run focused tests and build for only the endpoint areas changed.
   - Record unchanged endpoints and limitations.
+  - Checks: `npm run prisma:validate` passed; `npm test -- --runInBand src/project/project-type.spec.ts` passed (13/13); `npm run build` passed; focused ESLint passed.
+  - Unchanged endpoints: all other audited administrative list endpoints already satisfied their frontend search/filter requirements.
+  - Limitation: the migration classifies pre-existing projects as `works` because no prior type data exists; no migration or production data was executed in this session.
 
 ## Progress
 
-- Current task: ALT-BE-02 — Fill confirmed query gaps only.
-- Running authored line count: 0.
-- Next step: backport the focused project-type query support and its existing migration/test without merging unrelated upstream changes.
+- Current task: backend support complete.
+- Running authored line count: 253 lines after ALT-BE-02 (generated Prisma output excluded).
+- Next step: integration remains a user-owned push/deployment decision.
