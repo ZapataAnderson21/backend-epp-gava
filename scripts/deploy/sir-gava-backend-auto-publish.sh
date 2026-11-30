@@ -4,6 +4,15 @@
 set -Eeuo pipefail
 umask 077
 
+# GitHub Actions SSH is non-interactive: load the same Node/PM2 runtime as PuTTY.
+export NVM_DIR="${NVM_DIR:-/root/.nvm}"
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  . "$NVM_DIR/nvm.sh"
+fi
+for cmd in node npm pm2 nginx pg_dump pg_restore flock python3; do
+  command -v "$cmd" >/dev/null || { echo "Falta herramienta: $cmd" >&2; exit 1; }
+done
+
 STAGING="${1:-}"
 SHA="${2:-}"
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'SHA de release inválido' >&2; exit 1; }
