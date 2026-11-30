@@ -33,6 +33,15 @@ import {
 import type { PurchaseOrderProjectSummary } from 'src/purchase-order/types/purchase-order-summary';
 import { formatSupplierAccountDetails } from './supplier-account-details';
 
+export const formatPurchaseOrderRegistrationDate = (
+  value: Date | string | number,
+) => {
+  const date = new Date(value);
+  const day = date.getDate().toString().padStart(2, '0');
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  return `${day}/${month}/${date.getFullYear()}`;
+};
+
 @Injectable()
 export class PdfService {
   private readonly logger = new Logger('PdfService');
@@ -372,16 +381,10 @@ export class PdfService {
       Math.round((value + Number.EPSILON) * 100) / 100;
     const lineAmount = (quantity: unknown, unitPrice: unknown) =>
       roundMoney((Number(quantity) || 0) * (Number(unitPrice) || 0));
-    const formatDate = (d: Date | string | number) => {
-      const date = new Date(d);
-      const dd = date.getDate().toString().padStart(2, '0');
-      const mm = (date.getMonth() + 1).toString().padStart(2, '0');
-      const yyyy = date.getFullYear();
-      return `${dd}/${mm}/${yyyy}`;
-    };
-
     const currencySym = getCurrencySymbol(purchaseOrder.supplier?.currency);
-    const nowStr = formatDate(new Date());
+    const registrationDate = formatPurchaseOrderRegistrationDate(
+      purchaseOrder.createdAt,
+    );
 
     const igvRate = 0.18;
 
@@ -506,7 +509,7 @@ export class PdfService {
         margin: [0, 6, 0, 0],
       },
       {
-        text: [{ text: 'Fecha: ', bold: true }, nowStr],
+        text: [{ text: 'Fecha: ', bold: true }, registrationDate],
         alignment: 'right',
         margin: [0, 4, 0, 0],
       },

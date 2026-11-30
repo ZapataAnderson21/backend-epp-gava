@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { PdfService } from './pdf.service';
+import { formatPurchaseOrderRegistrationDate, PdfService } from './pdf.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { Currency } from 'src/supplier/enum/currency.enum';
@@ -37,6 +37,12 @@ describe('PdfService', () => {
     expect(service).toBeDefined();
   });
 
+  it('formats the persisted purchase order registration date for the PDF', () => {
+    expect(
+      formatPurchaseOrderRegistrationDate('2026-09-14T17:45:00.000Z'),
+    ).toBe('14/09/2026');
+  });
+
   it.each([
     [null, null],
     [undefined, undefined],
@@ -49,6 +55,7 @@ describe('PdfService', () => {
     mockPrismaService.purchaseOrder.findUnique.mockResolvedValue({
       purchaseOrderId: 1,
       code: 'No 001-2026/TEST/SUP',
+      createdAt: new Date('2026-09-14T17:45:00.000Z'),
       project: { name: 'Project', code: 'TEST' },
       supplier: { name: 'Supplier', phone, email, currency: 'PEN' },
       resources: [
