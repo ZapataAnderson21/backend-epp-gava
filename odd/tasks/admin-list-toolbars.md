@@ -27,8 +27,8 @@ Provide only the missing server-side search or filter support required by the fr
 - [x] **ALT-BE-01 — Verify paginated query coverage**
   - Map each affected frontend list to its backend query DTO and service filter.
   - Record endpoints that already support case-insensitive global search and combinable filters.
-  - Existing coverage: clients, suppliers, users, workers, resources, quotations, requirements, purchase orders, petty cash, service sales, and expiring documents already apply their relevant searches and filters at the server query boundary.
-  - Confirmed gap: the local project endpoint supports status/search/pagination but lacks the existing project-type schema/DTO/filter support already present on `origin/main`.
+  - Existing coverage: clients, suppliers, users, workers, resources, quotations, requirements, petty cash, service sales, and expiring documents already apply their relevant searches and filters at the server query boundary.
+  - Confirmed gaps: the local project endpoint lacked project-type support, and the global purchase-order page had no `GET /purchase-order/paginated` route even though project-scoped pagination existed.
   - Evidence: CodeGraph mapping plus targeted source readback of each paginated service.
 
 - [x] **ALT-BE-02 — Fill confirmed query gaps only**
@@ -47,8 +47,18 @@ Provide only the missing server-side search or filter support required by the fr
   - Unchanged endpoints: all other audited administrative list endpoints already satisfied their frontend search/filter requirements.
   - Limitation: the migration classifies pre-existing projects as `works` because no prior type data exists; no migration or production data was executed in this session.
 
+- [x] **ALT-BE-04 — Restore the global purchase-order paginated endpoint**
+  - Add the missing `GET /purchase-order/paginated` route before `:id`, with its validated query DTO and global service query.
+  - Preserve the existing project-scoped, directory, dashboard, PDF, and mutation endpoints.
+  - Verify combined search/filter pagination and prevent the static route from falling through to `ParseIntPipe`.
+  - Route: direct inline because the configured `odd-worker` model `gpt-6.1-luna` is unavailable in this runtime.
+  - Root cause: Nest matched `paginated` against `@Get(':id')`; `ParseIntPipe` then produced “Validation failed (numeric string is expected)”.
+  - Checks: observed RED with the DTO and service method absent; `npm test -- --runInBand src/purchase-order/purchase-order-phase3.spec.ts` passed (22/22); `npm run build` passed; focused ESLint passed.
+  - Evidence: the static route is registered before `:id`; global search covers code, supplier, and project; project/supplier/type/status filters combine with server pagination.
+  - Commit: `c6f4f51` (`fix(purchases): restore global paginated listing`).
+
 ## Progress
 
-- Current task: backend support complete.
-- Running authored line count: 253 lines after ALT-BE-02 (generated Prisma output excluded).
+- Current task: backend support complete after correcting the global purchase-order route gap.
+- Running authored line count: 561 lines after ALT-BE-04 (generated Prisma output excluded).
 - Next step: integration remains a user-owned push/deployment decision.
