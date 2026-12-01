@@ -1478,7 +1478,7 @@ model PurchaseOrder {
   observations          String              @default("Sin observaciones.") @db.Text
   projectId             Int
   supplierId            Int
-  logisticsManager      String?             @default("Morayma Lloja Fernandez")
+  logisticsManager      String?             @default("Angi Gonzales Cotrina")
   authorizer            String?             @default("Henrry Gayoso Valdera")
   administrativeManager String?             @default("Angi Gonzales Cotrina")
   quotation             String              @default("No se especifica cotización.")
