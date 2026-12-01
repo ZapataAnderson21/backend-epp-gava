@@ -40,6 +40,7 @@ import type {
   PurchaseOrderProjectSummary,
   PurchaseOrderSummaryAmount,
 } from './types/purchase-order-summary';
+import { assertPurchaseOrderStatusTransition } from './purchase-order-status-transition';
 
 @Injectable()
 export class PurchaseOrderService {
@@ -961,6 +962,12 @@ export class PurchaseOrderService {
             select: { status: true },
           });
           previousStatus = currentPO?.status || null;
+          if (currentPO) {
+            assertPurchaseOrderStatusTransition(
+              currentPO.status,
+              updatePurchaseOrderDto.status,
+            );
+          }
         }
 
         // Only the editable reference can change; keep the issued number/year/suffix.
