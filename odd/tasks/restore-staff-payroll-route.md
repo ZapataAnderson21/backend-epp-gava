@@ -28,13 +28,17 @@ Restore the backend contract required by the existing monthly STAFF payroll fron
   - Check: observe RED before restoration.
   - Evidence: `npm run test:staff-payroll-route` failed because `src/staff-payroll/staff-payroll.controller.ts` does not exist in the current checkout.
 
-- [ ] **SPR-02 — Restore the bounded STAFF backend module**
+- [x] **SPR-02 — Restore the bounded STAFF backend module**
   - Port the existing STAFF controller, service, DTOs, calculations, Excel export, focused tests, migrations, schema relations, module registration, and permission policy from the locally available integrated reference.
   - Preserve unrelated current-checkout code and generated Prisma edits.
+  - Evidence: restored the existing integrated STAFF module, two versioned migrations, schema relations, AppModule registration, WorkerType alignment, and permission policy without merging unrelated branch history.
+  - Commit: `b9579e6` (`fix(staff-payroll): restore backend route module`).
 
-- [ ] **SPR-03 — Verify and close**
+- [x] **SPR-03 — Verify and close**
   - Run the route contract, focused STAFF Jest suites, Prisma validation/generation, Nest build, focused lint, and diff/status audit.
   - Do not apply the migration to any database.
+  - Checks: route contract 1/1 passed; six focused Jest suites passed with 55/55 tests; Prisma validation and generation passed; focused STAFF ESLint passed; Nest build passed; authored diff check passed excluding the pre-existing generated Prisma whitespace findings.
+  - Generated files: left uncommitted because they were already modified before this repair; regeneration preserved those changes and added the current schema output.
 
 ## Acceptance criteria
 
@@ -45,5 +49,5 @@ Restore the backend contract required by the existing monthly STAFF payroll fron
 
 ## Progress
 
-- Current task: SPR-02.
-- Next step: restore the bounded STAFF backend implementation and direct dependencies.
+- Current task: complete.
+- Next step: restart the local backend process so Nest loads the restored module; apply migrations only through the authorized deployment process.
