@@ -5,7 +5,7 @@ import { PurchaseOrderStatus, PurchaseOrderType } from './enum';
 import { PurchaseOrderService } from './purchase-order.service';
 
 describe('PurchaseOrderService dashboard', () => {
-  const purchaseOrder = { findMany: jest.fn() };
+  const purchaseOrder = { findMany: jest.fn(), count: jest.fn() };
   const project = { findMany: jest.fn(), findUnique: jest.fn() };
   const supplier = { findUnique: jest.fn() };
   const prisma = Object.assign(
@@ -26,6 +26,36 @@ describe('PurchaseOrderService dashboard', () => {
       code: 'P-001',
       name: 'Proyecto Norte',
     });
+  });
+
+  it('mantiene el proyecto y combina proveedor y tipo en la paginación', async () => {
+    purchaseOrder.findMany.mockResolvedValue([]);
+    purchaseOrder.count.mockResolvedValue(0);
+
+    await service.findPaginatedByProject(27, {
+      page: 1,
+      pageSize: 10,
+      order: 'desc',
+      search: 'cable',
+      supplierId: 8,
+      purchaseOrderType: PurchaseOrderType.Materials,
+      currency: Currency.PEN,
+      status: PurchaseOrderStatus.Pending,
+    });
+
+    expect(purchaseOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        // Jest asymmetric matchers are intentionally untyped in this mock assertion.
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+        where: expect.objectContaining({
+          projectId: 27,
+          supplierId: 8,
+          purchaseOrderType: PurchaseOrderType.Materials,
+          supplier: { currency: Currency.PEN },
+          status: PurchaseOrderStatus.Pending,
+        }),
+      }),
+    );
   });
 
   it('agrupa indicadores, semanas y rankings sin sumar órdenes canceladas', async () => {

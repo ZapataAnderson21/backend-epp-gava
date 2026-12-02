@@ -691,6 +691,11 @@ export class PurchaseOrderService {
     const search = query.search?.trim();
     const where = {
       projectId,
+      ...(query.supplierId ? { supplierId: query.supplierId } : {}),
+      ...(query.purchaseOrderType
+        ? { purchaseOrderType: query.purchaseOrderType }
+        : {}),
+      ...(query.currency ? { supplier: { currency: query.currency } } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(search
         ? {
