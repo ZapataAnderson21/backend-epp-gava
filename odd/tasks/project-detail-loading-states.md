@@ -27,4 +27,5 @@ Extend the existing project-scoped purchase-order pagination contract with the s
 - The endpoint \`GET /purchase-order/project/:projectId/paginated\` already supports pagination, search, and status.
 - The focused service contract was observed failing before implementation and now verifies the combined project, supplier, type, currency, and status predicate.
 - RDD: disabled/unmanaged for this work.
-- Next step: create the local work-unit commit; no push or deployment.
+- Work-unit commit: `ad0a972` (`feat(purchases): extend project order filters`).
+- Next step: no backend work remains; no push or deployment was performed.
