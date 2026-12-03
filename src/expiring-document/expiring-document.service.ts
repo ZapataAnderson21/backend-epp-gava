@@ -12,6 +12,7 @@ import {
   Prisma,
 } from 'src/generated/prisma';
 import { MailService } from 'src/mail/mail.service';
+import { buildPaginatedData, getPaginationArgs } from 'src/common/pagination';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateExpiringDocumentCategoryDto } from './dto/create-expiring-document-category.dto';
 import { CreateExpiringDocumentDto } from './dto/create-expiring-document.dto';
@@ -330,21 +331,22 @@ export class ExpiringDocumentService {
   }
 
   async listDocuments(query: ListExpiringDocumentsQueryDto) {
+    const search = query.search?.trim();
     const where: Prisma.ExpiringDocumentWhereInput = {
       ...(query.includeDeleted ? {} : { deletedAt: null }),
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
-      ...(query.search
+      ...(search
         ? {
             OR: [
-              { title: { contains: query.search, mode: 'insensitive' } },
-              { documentCode: { contains: query.search, mode: 'insensitive' } },
+              { title: { contains: search, mode: 'insensitive' } },
+              { documentCode: { contains: search, mode: 'insensitive' } },
               {
                 referenceDescription: {
-                  contains: query.search,
+                  contains: search,
                   mode: 'insensitive',
                 },
               },
-              { storagePath: { contains: query.search, mode: 'insensitive' } },
+              { storagePath: { contains: search, mode: 'insensitive' } },
             ],
           }
         : {}),
@@ -356,24 +358,80 @@ export class ExpiringDocumentService {
       };
     }
 
-    const documents = await this.prisma.expiringDocument.findMany({
-      where,
-      include: documentInclude,
-      orderBy: [{ expirationDate: 'asc' }, { title: 'asc' }],
-    });
-    const filtered = documents
-      .map((document) => this.mapDocument(document))
-      .filter((document) => !query.status || document.status === query.status);
-    const offset = query.offset ?? 0;
-    const limit = query.limit ?? 50;
+    if (query.status) {
+      const today = this.todayUtc();
+      if (query.status === 'expired') {
+        where.expirationDate = {
+          ...(typeof where.expirationDate === 'object'
+            ? where.expirationDate
+            : {}),
+          lt: today,
+        };
+      } else {
+        const categories = await this.prisma.expiringDocumentCategory.findMany({
+          select: {
+            expiringDocumentCategoryId: true,
+            alertDaysFirst: true,
+          },
+        });
+        const categoryWindows: Prisma.ExpiringDocumentWhereInput[] =
+          categories.map((category) => {
+            const threshold = new Date(today);
+            threshold.setUTCDate(
+              threshold.getUTCDate() + category.alertDaysFirst,
+            );
+            return {
+              categoryId: category.expiringDocumentCategoryId,
+              expirationDate:
+                query.status === 'upcoming'
+                  ? { gte: today, lte: threshold }
+                  : { gt: threshold },
+            };
+          });
+        where.AND = [
+          ...(Array.isArray(where.AND) ? where.AND : []),
+          { OR: categoryWindows },
+        ];
+      }
+    }
+
+    const pagination = getPaginationArgs(query);
+    const skip = query.offset ?? pagination.skip;
+    const [documents, totalItems] = await Promise.all([
+      this.prisma.expiringDocument.findMany({
+        where,
+        include: documentInclude,
+        orderBy: [
+          { expirationDate: 'asc' },
+          { title: 'asc' },
+          { expiringDocumentId: 'asc' },
+        ],
+        skip,
+        take: pagination.take,
+      }),
+      this.prisma.expiringDocument.count({ where }),
+    ]);
+    const normalizedQuery = {
+      ...query,
+      page:
+        query.offset === undefined
+          ? pagination.currentPage
+          : Math.floor(skip / pagination.pageSize) + 1,
+      pageSize: pagination.pageSize,
+      limit: undefined,
+    };
     return {
       statusCode: HttpStatus.OK,
       message: 'Documentos obtenidos exitosamente.',
       data: {
-        items: filtered.slice(offset, offset + limit),
-        total: filtered.length,
-        limit,
-        offset,
+        ...buildPaginatedData(
+          documents.map((document) => this.mapDocument(document)),
+          totalItems,
+          normalizedQuery,
+        ),
+        total: totalItems,
+        limit: pagination.pageSize,
+        offset: skip,
       },
     };
   }

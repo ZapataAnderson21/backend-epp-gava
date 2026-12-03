@@ -1,4 +1,5 @@
 import { PaginationQueryDto } from './pagination-query.dto';
+import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from './pagination.constants';
 
 export interface PaginationMeta {
   currentPage: number;
@@ -15,8 +16,8 @@ export interface PaginatedData<T> {
 }
 
 export function getPaginationArgs(query: PaginationQueryDto) {
-  const currentPage = query.page ?? 1;
-  const pageSize = query.pageSize ?? 10;
+  const currentPage = query.page ?? DEFAULT_PAGE;
+  const pageSize = query.limit ?? query.pageSize ?? DEFAULT_PAGE_SIZE;
 
   return {
     currentPage,

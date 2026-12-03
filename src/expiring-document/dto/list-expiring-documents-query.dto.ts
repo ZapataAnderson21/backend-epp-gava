@@ -10,8 +10,9 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { PaginationQueryDto } from 'src/common/pagination';
 
-export class ListExpiringDocumentsQueryDto {
+export class ListExpiringDocumentsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @Type(() => Number)
@@ -49,15 +50,10 @@ export class ListExpiringDocumentsQueryDto {
   @IsBoolean()
   includeDeleted?: boolean;
 
-  @ApiPropertyOptional({ default: 50, maximum: 200 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(200)
-  limit?: number;
-
-  @ApiPropertyOptional({ default: 0 })
+  @ApiPropertyOptional({
+    default: 0,
+    description: 'Desplazamiento legado; usar page para consumidores nuevos.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
