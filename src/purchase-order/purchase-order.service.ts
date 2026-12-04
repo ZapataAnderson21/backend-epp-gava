@@ -974,6 +974,14 @@ export class PurchaseOrderService {
       const code = updatedPurchaseOrder.code;
 
       switch (updatePurchaseOrderDto.status) {
+        case PurchaseOrderStatus.Pending:
+          await this.notificationService.notifyPurchaseOrderPending(
+            purchaseOrderId,
+            code,
+            updatedPurchaseOrder.project.name,
+            updatedPurchaseOrder.projectId,
+          );
+          break;
         case PurchaseOrderStatus.Authorized:
           await this.notificationService.notifyPurchaseOrderAuthorized(
             purchaseOrderId,

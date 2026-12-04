@@ -6,6 +6,7 @@ describe('assertPurchaseOrderStatusTransition', () => {
   it.each([
     [PurchaseOrderStatus.Pending, PurchaseOrderStatus.Authorized],
     [PurchaseOrderStatus.Pending, PurchaseOrderStatus.Cancelled],
+    [PurchaseOrderStatus.Authorized, PurchaseOrderStatus.Pending],
     [PurchaseOrderStatus.Authorized, PurchaseOrderStatus.Delivered],
     [PurchaseOrderStatus.Authorized, PurchaseOrderStatus.Cancelled],
   ])('permite %s -> %s', (current, next) => {
@@ -15,7 +16,6 @@ describe('assertPurchaseOrderStatusTransition', () => {
   });
 
   it.each([
-    [PurchaseOrderStatus.Authorized, PurchaseOrderStatus.Pending],
     [PurchaseOrderStatus.Delivered, PurchaseOrderStatus.Pending],
     [PurchaseOrderStatus.Delivered, PurchaseOrderStatus.Cancelled],
     [PurchaseOrderStatus.Cancelled, PurchaseOrderStatus.Pending],

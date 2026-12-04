@@ -12,6 +12,7 @@ const ALLOWED_TRANSITIONS: Record<
     PurchaseOrderStatus.Cancelled,
   ],
   [PurchaseOrderStatus.Authorized]: [
+    PurchaseOrderStatus.Pending,
     PurchaseOrderStatus.Delivered,
     PurchaseOrderStatus.Cancelled,
   ],
